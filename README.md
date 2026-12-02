@@ -1,0 +1,130 @@
+# codewiki
+
+从源码生成人类可读的项目文档。单二进制，无运行时依赖，只用 Go 标准库。
+
+它读代码，不读注释和文档——业务域、架构、状态机、数据模型都从源码结构和 LLM 归纳里来。
+
+## 输出什么
+
+`codewiki wiki` 产出的是一套主题式 wiki，每页回答一个具体问题：
+
+```
+# 系统由 API、Web 和执行工具三个应用共同支撑完整业务闭环
+
+## 拓扑与职责边界          ← mermaid 图，边上标注协议
+## 各部分分别负责什么        ← 对照表，含「不应承担的职责」
+## 一次典型业务闭环          ← sequenceDiagram
+## 为什么要拆成三个应用      ← 设计意图，不是复述代码
+## 边界与陷阱               ← 多副本不安全、事务边界、绕过校验的路径
+```
+
+每页带出处：`…历史记录会按当前权限重新计算可见列… Sources: [execution_history.py](apps/api/src/yuanfang/modules/query/execution_history.py#L100-L225)`
+
+另有一条模板化产物线（`outline` / `enrich` / `verify`），产出十类结构化文档（业务说明、架构、详细设计、数据模型、接口、流程、运维、质量、变更影响、入门），适合当参考手册。
+
+## 构建
+
+```bash
+make build-all          # 三平台二进制 → bin/
+# 或
+pwsh ./build.ps1
+```
+
+把 `skill/` 目录复制到 `.agents/skills/codewiki`（或任意 skill 目录）即可使用。
+
+## 快速开始
+
+```bash
+# 1. 配置模型
+codewiki config -set-key sk-xxx
+codewiki config -set-provider openai -set-base-url http://localhost:8317/v1 -set-model MiniMax-M2.7-highspeed
+
+# 2. 解析代码结构（纯本地，秒级）
+codewiki scan -root /path/to/repo -out /path/to/out
+
+# 3. 让 LLM 读代码归纳业务域（工具调用，约 2-5 分钟）
+codewiki analyze -root /path/to/repo -facts /path/to/out/facts.json -out /path/to/out/business-model.json
+
+# 4. 规划 wiki 页面清单
+codewiki wiki -root /path/to/repo -facts /path/to/out/facts.json -out /path/to/out/wiki -stage plan
+
+# 5. 逐页生成
+codewiki wiki -root /path/to/repo -facts /path/to/out/facts.json -out /path/to/out/wiki -stage write -concurrency 4
+
+# 6. 修图 + 生成索引 + 浏览
+codewiki wiki -root /path/to/repo -facts /path/to/out/facts.json -out /path/to/out/wiki -stage fix
+codewiki wiki -root /path/to/repo -facts /path/to/out/facts.json -out /path/to/out/wiki -stage index
+codewiki serve -root /path/to/out -docs /path/to/out/wiki -port 9681
+```
+
+## 增量更新
+
+代码改了不用全量重跑。
+
+每页在 `wiki.json` 里记录它依赖的源码文件哈希（`source_sha`）。再次执行 `-stage write` 时：
+
+```bash
+codewiki wiki ... -stage write
+#   · 跳过 三应用协同架构（源码未变）
+#   ✓ 查询解析与执行分离以支持受控的数据访问
+#   完成 1 篇，跳过 28 篇（源码未变）
+```
+
+只有 `evidence` 指向的文件发生变更、或路由/表清单变化的页面会被重写。
+
+```bash
+# 已有文档补记基线（不调用 LLM）
+codewiki wiki ... -stage stamp
+
+# 页面结构重构后重新规划
+codewiki wiki ... -stage plan
+
+# 强制全部重写
+codewiki wiki ... -stage write -force
+```
+
+模型判断过时或源码结构大改时，重跑 `plan` 即可；`plan` 只规划标题和 focus，不写正文。
+
+## 命令
+
+| 命令 | 作用 | 调 LLM |
+|---|---|---|
+| `scan` | 解析文件、模块、符号、路由、表、依赖 | 否 |
+| `analyze` | 工具调用循环，归纳业务域/实体/规则/链路 | 是 |
+| `wiki` | 规划 → 逐页生成 → 修图 → 索引 | 是 |
+| `outline` | 生成十类结构化文档骨架 | 否 |
+| `enrich` | 用 LLM 填充骨架里的 `need` 占位 | 是 |
+| `verify` | 校验出处哈希、未填充占位、mermaid 语法 | 否 |
+| `serve` | 本地文档站点 | 否 |
+| `config` | 模型配置与连通性测试 | 是 |
+
+## 设计要点
+
+**出处可校验。** 每处引用记录 `path:line` 和该行内容的哈希。代码改动导致内容漂移时 `verify` 报错，`verify -fix` 自动修正行号。
+
+**没有模板。** `wiki` 的章节结构由模型按该模块的实际逻辑决定——讲状态的页会有 `stateDiagram-v2`，讲部署的页会有 compose 拓扑图。模板化文档走 `outline` 那条线。
+
+**图必须能渲染。** 生成后跑一遍修复：`[/path]` 会被 mermaid 当成平行四边形语法，边标签里的 `{id}` 会被当成菱形节点，`PK_FK` 不是合法的 ER 复合键。这些都在 `repairMermaid` 里自动处理。
+
+**排除依赖与产物。** `node_modules`、`vendor`、`dist`、锁文件、生成代码不参与分析。
+
+## 目录
+
+```
+cmd/codewiki/     Go 源码（package main，纯标准库）
+skill/            SKILL.md、写作指南、模板；复制到 skill 目录即可用
+  bin/            构建产物（不入库）
+testdata/         回归用 fixture
+build.ps1         Windows 构建脚本
+Makefile          make build-all / install / fmt / vet
+```
+
+## 配置
+
+```bash
+codewiki config                    # 查看当前配置
+codewiki config -set-key sk-xxx    # 写 ~/.codewiki/credentials.json
+codewiki config -test              # 连通性测试
+```
+
+任意 OpenAI 兼容端点均可。

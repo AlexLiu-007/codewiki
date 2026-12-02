@@ -1,0 +1,16 @@
+bin/
+*.exe
+*.test
+*.out
+
+.codewiki/
+_analysis/
+_mmdtest/
+
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+node_modules/
+package-lock.json

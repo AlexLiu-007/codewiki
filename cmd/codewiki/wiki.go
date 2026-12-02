@@ -184,6 +184,22 @@ func cmdWiki(args []string) int {
 		}
 	}
 
+	if *stage == "link" || *stage == "all" {
+		if plan == nil {
+			if b, err := os.ReadFile(planPath); err == nil {
+				plan = &WikiPlan{}
+				_ = json.Unmarshal(b, plan)
+			}
+		}
+		if cmdLinks(&facts, plan, outDir) != 0 {
+			return 1
+		}
+	}
+
+	if *stage == "audit" {
+		return cmdAudit(&facts, outDir)
+	}
+
 	if *stage == "stamp" {
 		if plan == nil {
 			if b, err := os.ReadFile(planPath); err == nil {

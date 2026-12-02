@@ -316,6 +316,85 @@ codewiki enrich -root . -max-sections 10        # 分批跑
 手写时不必自己算 sha：写 `codewiki verify` 让它报错，或从 `facts.json` / 生成的骨架里
 复制现成的标记。**不要手算**，也不要凭记忆写行号。
 
+## 索引层：从代码定位文档
+
+`wiki/links.json` 是文档与代码之间的双向索引，**只供消费方查询，不出现在 wiki 正文里**。
+
+```bash
+codewiki wiki -root <repo> -facts <facts.json> -out <wiki目录> -stage link
+```
+
+结构：
+
+```json
+{
+  "pages": [
+    {
+      "slug": "query-over-effective-ontology",
+      "title": "...",
+      "files":   ["apps/api/src/yuanfang/modules/query/service.py"],
+      "routes":  ["POST /spaces/{spaceId}/query/parse"],
+      "tables":  ["query_execution"],
+      "symbols": ["compile_query", "inject_permission_predicate"],
+      "figures": 8,
+      "cites":   25,
+      "chars":   7000,
+      "uncited": 4
+    }
+  ],
+  "by_file":   { "…/query/service.py": ["query-over-effective-ontology"] },
+  "by_table":  { "query_execution": ["query-over-effective-ontology"] },
+  "by_route":  { "POST /spaces/{spaceId}/query/parse": ["…"] },
+  "by_symbol": { "compile_query": ["…"] }
+}
+```
+
+三个典型用法：
+
+**用户问某个函数做什么** → 查 `by_symbol`，直接打开对应的页，不用全文搜索：
+
+```bash
+node -e "const l=require('./wiki/links.json'); console.log(l.by_symbol['compile_query'])"
+```
+
+**改动影响面** → 查 `by_table` / `by_route`，知道哪些页需要复核：
+
+```bash
+node -e "const l=require('./wiki/links.json'); console.log(l.by_table['space_member'])"
+```
+
+**定位某文件的说明** → 查 `by_file`：
+
+```bash
+node -e "const l=require('./wiki/links.json'); console.log(l.by_file['apps/api/src/yuanfang/settings.py'])"
+```
+
+索引同样用于增量更新：每页在 `wiki.json` 里记着依赖文件的哈希（`source_sha`），`-stage write` 只重写哈希变了的页。
+
+## 质量门禁
+
+`audit` 把「写得好不好」变成可计算、可失败的检查，阈值写在程序里而非提示词里：
+
+```bash
+codewiki audit -root <repo> -facts <facts.json> -docs <wiki目录>
+# 不达标时退出码为 1，可直接接 CI
+```
+
+八项指标：
+
+| 指标 | 含义 | 默认目标 |
+|---|---|---|
+| 路由覆盖 | 正文提及的 HTTP 路由比例 | ≥ 60% |
+| 数据表覆盖 | 正文提及的表比例 | ≥ 60% |
+| 符号密度 | 每页提及的导出符号数 | ≥ 12 |
+| 状态机覆盖 | 有状态列的表画出状态图的比例 | ≥ 50% |
+| 标识符密度 | 每千字反引号标识符数 | ≥ 12 |
+| 出处密度 | 每千字 `Sources:` 数 | ≥ 2.0 |
+| 图节点密度 | 每张 mermaid 图的平均节点数 | ≥ 6 |
+| 无出处断言率 | 技术判断句中无出处引用的比例 | ≤ 35% |
+
+不达标时会列出具体缺口：未覆盖的路由、未覆盖的表、有状态列却没有状态图的表。据此定向补写，而不是重跑全部。
+
 ## 边界与已知限制
 
 这些限制是真实的，遇到时应当告诉用户，而不是假装文档完整：

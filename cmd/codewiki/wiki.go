@@ -588,7 +588,8 @@ func writeOnePage(client *LLMClient, f *Facts, pg *WikiPage, outDir string) erro
 			}
 			cb.WriteString("\n")
 		}
-		cb.WriteString("这些名字必须原样出现在正文里（反引号包裹），并说明它们的职责与相互关系。\n\n")
+		cb.WriteString("这些名字必须原样出现在正文里（反引号包裹），并说明它们在业务流程中的角色。\n")
+		cb.WriteString("**不要把它们做成「路由 | 说明」这类清单表**——接口是流程的载体，要融进叙述和时序图里。\n\n")
 		cover = cb.String()
 	}
 
@@ -1035,10 +1036,19 @@ func assignCoverage(f *Facts, plan *WikiPlan) (int, int) {
 		plan.Pages[i].MustTables = nil
 	}
 
+	const maxRoutesPerPage = 12
+	const maxTablesPerPage = 10
+
 	assignedRoutes := 0
 	for _, rt := range f.Routes {
 		best, bestScore := -1, 0
 		for i := range plan.Pages {
+			if isOverviewPage(&plan.Pages[i]) || isEngineeringPage(&plan.Pages[i]) {
+				continue
+			}
+			if len(plan.Pages[i].MustRoutes) >= maxRoutesPerPage {
+				continue
+			}
 			s := matchScore(rt.Path, &plan.Pages[i])
 			for _, ev := range plan.Pages[i].Evidence {
 				if ev != "" && strings.HasPrefix(rt.File, ev) {
@@ -1054,7 +1064,7 @@ func assignCoverage(f *Facts, plan *WikiPlan) (int, int) {
 				bestScore, best = s, i
 			}
 		}
-		if best >= 0 && bestScore >= 1 {
+		if best >= 0 && bestScore >= 2 {
 			plan.Pages[best].MustRoutes = append(plan.Pages[best].MustRoutes, rt.Method+" "+rt.Path)
 			assignedRoutes++
 		}
@@ -1064,6 +1074,9 @@ func assignCoverage(f *Facts, plan *WikiPlan) (int, int) {
 	for _, tb := range f.Tables {
 		best, bestScore := -1, 0
 		for i := range plan.Pages {
+			if len(plan.Pages[i].MustTables) >= maxTablesPerPage {
+				continue
+			}
 			s := matchScore(tb.Name, &plan.Pages[i])
 			if s > bestScore {
 				bestScore, best = s, i
@@ -1075,6 +1088,23 @@ func assignCoverage(f *Facts, plan *WikiPlan) (int, int) {
 		}
 	}
 	return assignedRoutes, assignedTables
+}
+
+func isEngineeringPage(p *WikiPage) bool {
+	if strings.Contains(p.Section, "工程") || strings.Contains(p.Section, "快速") {
+		return true
+	}
+	for _, kw := range []string{"setup", "config", "test", "ci-", "migration", "deploy", "local-dev", "release", "health"} {
+		if strings.Contains(p.Slug, kw) {
+			return true
+		}
+	}
+	return false
+}
+
+func isOverviewPage(p *WikiPage) bool {
+	sec := p.Section
+	return strings.Contains(sec, "概览") || strings.Contains(sec, "架构")
 }
 
 func matchScore(term string, p *WikiPage) int {

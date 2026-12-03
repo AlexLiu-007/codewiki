@@ -316,10 +316,73 @@ func (s *docServer) orderedPages(pages []pageEntry) []pageEntry {
 	return append(out, rest...)
 }
 
+var wikiSectionOrder = []string{
+	"系统概览",
+	"系统总览",
+	"快速上手",
+	"架构总览",
+	"核心业务链路",
+	"平台机制",
+	"执行与异步层",
+	"执行层与异步层",
+	"前端工程",
+	"工程质量与运维",
+	"工程质量",
+	"其他",
+}
+
+func wikiSectionRank(s string) int {
+	for i, k := range wikiSectionOrder {
+		if s == k {
+			return i
+		}
+	}
+	for i, k := range wikiSectionOrder {
+		if strings.HasPrefix(s, k) || strings.HasPrefix(k, s) {
+			return i
+		}
+	}
+	return len(wikiSectionOrder)
+}
+
 func (s *docServer) navGroups() []navGroup {
 	byGroup := map[string][]navPage{}
 	var order []string
-	for _, p := range s.orderedPages(s.scanPages()) {
+	_ = order
+	pages := s.orderedPages(s.scanPages())
+	seenGroup := map[string]bool{}
+	var groupKeys []string
+	for _, p := range pages {
+		k := p.Group
+		if k == "" {
+			k = p.Slug
+		}
+		if !seenGroup[k] {
+			seenGroup[k] = true
+			groupKeys = append(groupKeys, k)
+		}
+	}
+	sort.SliceStable(groupKeys, func(i, j int) bool {
+		return wikiSectionRank(groupKeys[i]) < wikiSectionRank(groupKeys[j])
+	})
+	groupOrder := groupKeys
+	groupOrderIndex := map[string]int{}
+	for i, k := range groupOrder {
+		groupOrderIndex[k] = i
+	}
+	var ordered []pageEntry
+	for _, k := range groupOrder {
+		for _, p := range pages {
+			pk := p.Group
+			if pk == "" {
+				pk = p.Slug
+			}
+			if pk == k {
+				ordered = append(ordered, p)
+			}
+		}
+	}
+	for _, p := range ordered {
 		key := p.Group
 		if key == "" {
 			key = p.Slug
@@ -329,7 +392,13 @@ func (s *docServer) navGroups() []navGroup {
 		}
 		byGroup[key] = append(byGroup[key], navPage{Slug: p.Slug, Title: p.Title})
 	}
-	sort.SliceStable(order, func(i, j int) bool { return order[i] < order[j] })
+	sort.SliceStable(order, func(i, j int) bool {
+		ri, rj := wikiSectionRank(order[i]), wikiSectionRank(order[j])
+		if ri != rj {
+			return ri < rj
+		}
+		return sectionRank(order[i]) < sectionRank(order[j])
+	})
 
 	var out []navGroup
 	for _, k := range order {
@@ -451,4 +520,28 @@ func (s *docServer) handleJS(w http.ResponseWriter, r *http.Request) {
 func htmlEscape(s string) string {
 	r := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;")
 	return r.Replace(s)
+}
+
+var sectionKeywords = []string{
+	"快速",
+	"概览",
+	"架构",
+	"链路",
+	"前端",
+	"执行",
+	"平台",
+	"工程",
+}
+
+func sectionRank(name string) int {
+	base := name
+	if i := strings.LastIndex(base, "/"); i >= 0 {
+		base = base[i+1:]
+	}
+	for i, kw := range sectionKeywords {
+		if strings.Contains(base, kw) {
+			return i
+		}
+	}
+	return len(sectionKeywords) + 1
 }

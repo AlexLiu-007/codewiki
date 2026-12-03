@@ -409,6 +409,40 @@ ul.tasks li.done { color: var(--muted); }
   body.nav-open .sidebar { transform: translateX(0); }
   .content { padding: 20px 18px 100px; }
 }
+
+.mermaid { position: relative; }
+.mermaid svg { cursor: zoom-in; max-width: 100%; height: auto; }
+.mermaid::after {
+  content: "⤢";
+  position: absolute; top: 4px; right: 6px;
+  font-size: 13px; opacity: .35; pointer-events: none;
+}
+.zoom-overlay {
+  position: fixed; inset: 0; z-index: 9999;
+  background: rgba(8, 10, 14, .93);
+  display: none; overflow: hidden;
+}
+.zoom-overlay.open { display: block; }
+.zoom-stage {
+  position: absolute; top: 0; left: 0;
+  transform-origin: 0 0; cursor: grab;
+  will-change: transform;
+}
+.zoom-stage.dragging { cursor: grabbing; }
+.zoom-stage svg { max-width: none !important; }
+.zoom-bar {
+  position: absolute; top: 14px; right: 18px;
+  display: flex; gap: 8px; align-items: center; z-index: 2;
+}
+.zoom-bar button {
+  background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.18);
+  border-radius: 6px; padding: 4px 10px; font-size: 14px; cursor: pointer;
+}
+.zoom-bar button:hover { background: rgba(255,255,255,.2); }
+.zoom-hint {
+  position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+  color: rgba(255,255,255,.5); font-size: 12px; z-index: 2;
+}
 `
 
 const siteJS = `
@@ -492,5 +526,122 @@ function toggleTheme() {
       d.replaceWith(pre);
     });
   }
+})();
+
+(function () {
+  var overlay = null, stage = null, scale = 1, tx = 0, ty = 0;
+  var dragging = false, startX = 0, startY = 0;
+
+  function apply() {
+    stage.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
+  }
+
+  function fitTo(svg) {
+    var w = svg.getBoundingClientRect().width || 900;
+    var h = svg.getBoundingClientRect().height || 600;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var k = Math.min((vw * 0.92) / w, (vh * 0.86) / h);
+    scale = k < 1 ? k : 1;
+    tx = (vw - w * scale) / 2;
+    ty = (vh - h * scale) / 2;
+    apply();
+  }
+
+  function build() {
+    if (overlay) return;
+    overlay = document.createElement('div');
+    overlay.className = 'zoom-overlay';
+    overlay.innerHTML =
+      '<div class="zoom-bar">' +
+      '<button data-act="out">−</button>' +
+      '<button data-act="in">+</button>' +
+      '<button data-act="reset">复位</button>' +
+      '<button data-act="close">关闭</button>' +
+      '</div>' +
+      '<div class="zoom-stage"></div>' +
+      '<div class="zoom-hint">滚轮缩放 · 拖拽平移 · 双击复位 · Esc 关闭</div>';
+    document.body.appendChild(overlay);
+    stage = overlay.querySelector('.zoom-stage');
+
+    overlay.addEventListener('click', function (e) {
+      var act = e.target.getAttribute && e.target.getAttribute('data-act');
+      if (act === 'close' || e.target === overlay) { close(); return; }
+      if (act === 'in') { zoom(1.2); return; }
+      if (act === 'out') { zoom(1 / 1.2); return; }
+      if (act === 'reset') { fitTo(stage.querySelector('svg')); return; }
+    });
+
+    overlay.addEventListener('wheel', function (e) {
+      if (!stage.querySelector('svg')) return;
+      e.preventDefault();
+      zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX, e.clientY);
+    }, { passive: false });
+
+    stage.addEventListener('mousedown', function (e) {
+      dragging = true; startX = e.clientX - tx; startY = e.clientY - ty;
+      stage.classList.add('dragging');
+      e.preventDefault();
+    });
+    window.addEventListener('mousemove', function (e) {
+      if (!dragging) return;
+      tx = e.clientX - startX; ty = e.clientY - startY;
+      apply();
+    });
+    window.addEventListener('mouseup', function () {
+      dragging = false;
+      if (stage) stage.classList.remove('dragging');
+    });
+    stage.addEventListener('dblclick', function () { fitTo(stage.querySelector('svg')); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && overlay && overlay.classList.contains('open')) close();
+    });
+  }
+
+  function zoom(factor, cx, cy) {
+    var next = Math.min(10, Math.max(0.2, scale * factor));
+    if (next === scale) return;
+    if (typeof cx === 'number') {
+      tx = cx - (cx - tx) * (next / scale);
+      ty = cy - (cy - ty) * (next / scale);
+    }
+    scale = next;
+    apply();
+  }
+
+  function close() {
+    if (!overlay) return;
+    overlay.classList.remove('open');
+    stage.innerHTML = '';
+    scale = 1; tx = 0; ty = 0;
+  }
+
+  function open(svg) {
+    build();
+    var clone = svg.cloneNode(true);
+    clone.removeAttribute('id');
+    clone.removeAttribute('width');
+    clone.removeAttribute('height');
+    var viewBox = clone.getAttribute('viewBox');
+    if (viewBox) {
+      var parts = viewBox.split(/\s+/).map(Number);
+      if (parts.length === 4 && parts[2] > 0) {
+        clone.setAttribute('width', parts[2]);
+        clone.setAttribute('height', parts[3]);
+      }
+    }
+    stage.innerHTML = '';
+    stage.appendChild(clone);
+    overlay.classList.add('open');
+    fitTo(clone);
+  }
+
+  document.addEventListener('click', function (e) {
+    var host = e.target.closest ? e.target.closest('.mermaid') : null;
+    if (!host) return;
+    if (overlay && overlay.contains(e.target)) return;
+    var svg = host.querySelector('svg');
+    if (!svg) return;
+    open(svg);
+  });
 })();
 `

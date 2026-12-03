@@ -16,6 +16,13 @@ import (
 	"time"
 )
 
+func truncateNavLabel(s string) string {
+	if r := []rune(s); len(r) > 46 {
+		return string(r[:46]) + "…"
+	}
+	return s
+}
+
 var assetVer = strconv.FormatInt(time.Now().Unix(), 36)
 
 func cmdServe(args []string) int {
@@ -350,11 +357,6 @@ func wikiSectionRank(s string) int {
 	if s == "index" || s == "README" || s == "项目 Wiki" || s == "项目wiki" {
 		return -1
 	}
-	for i, k := range wikiSectionOrder {
-		if s == k {
-			return i
-		}
-	}
 	for i, kws := range wikiSectionKeywords {
 		for _, kw := range kws {
 			if strings.Contains(s, kw) {
@@ -437,7 +439,7 @@ func (s *docServer) renderShell(w http.ResponseWriter, activeSlug string, body [
 	var nav strings.Builder
 	groups := s.navGroups()
 	for _, g := range groups {
-		if len(g.Pages) == 1 {
+		if len(g.Pages) == 1 && g.Title == g.Pages[0].Slug {
 			p := g.Pages[0]
 			cls := "nav-item nav-leaf"
 			if p.Slug == activeSlug {
@@ -445,6 +447,16 @@ func (s *docServer) renderShell(w http.ResponseWriter, activeSlug string, body [
 			}
 			nav.WriteString(fmt.Sprintf(`<a class="%s" href="/doc/%s">%s</a>`,
 				cls, p.Slug, htmlEscape(p.Title)))
+			continue
+		}
+		if len(g.Pages) == 1 {
+			p := g.Pages[0]
+			cls := "nav-sub"
+			if p.Slug == activeSlug {
+				cls += " active"
+			}
+			nav.WriteString(fmt.Sprintf(`<div class="nav-group-static"><div class="nav-group-title">%s<span class="nav-count">1</span></div><div class="nav-group-body"><a class="%s" href="/doc/%s">%s</a></div></div>`,
+				htmlEscape(g.Title), cls, p.Slug, htmlEscape(truncateNavLabel(p.Title))))
 			continue
 		}
 		openAttr := ""
@@ -461,10 +473,7 @@ func (s *docServer) renderShell(w http.ResponseWriter, activeSlug string, body [
 			if p.Slug == activeSlug {
 				cls += " active"
 			}
-			label := p.Title
-			if r := []rune(label); len(r) > 46 {
-				label = string(r[:46]) + "…"
-			}
+			label := truncateNavLabel(p.Title)
 			nav.WriteString(fmt.Sprintf(`<a class="%s" href="/doc/%s">%s</a>`, cls, p.Slug, htmlEscape(label)))
 		}
 		nav.WriteString("</div></details>")

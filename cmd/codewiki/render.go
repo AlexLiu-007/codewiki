@@ -322,6 +322,11 @@ body {
 .nav-group > summary::before { content: "▸"; color: var(--muted); font-size: 11px; }
 .nav-group[open] > summary::before { content: "▾"; }
 .nav-group > summary:hover { background: var(--border); }
+.nav-group-static .nav-group-title {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 10px; color: var(--muted); font-size: 13px; font-weight: 600;
+  letter-spacing: .02em;
+}
 .nav-count { margin-left: auto; font-size: 11px; color: var(--muted); font-weight: 400; }
 .nav-group-body { padding-left: 12px; border-left: 1px solid var(--border); margin-left: 14px; }
 .nav-sub {

@@ -332,6 +332,9 @@ var wikiSectionOrder = []string{
 }
 
 func wikiSectionRank(s string) int {
+	if s == "index" || s == "README" || s == "项目 Wiki" || s == "项目wiki" {
+		return -1
+	}
 	for i, k := range wikiSectionOrder {
 		if s == k {
 			return i

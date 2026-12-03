@@ -414,7 +414,6 @@ ul.tasks li.done { color: var(--muted); }
 .mermaid svg .node polygon,
 .mermaid svg .node circle,
 .mermaid svg .node path,
-.mermaid svg .cluster rect,
 .mermaid svg rect.actor,
 .mermaid svg .er.entityBox,
 .mermaid svg .er.attributeBoxEven,
@@ -451,6 +450,18 @@ ul.tasks li.done { color: var(--muted); }
 }
 .mermaid svg .edgeLabel foreignObject div span {
   color: var(--fg) !important;
+}
+.mermaid svg .cluster rect,
+.mermaid svg g.cluster rect,
+.mermaid svg .subgraph rect,
+.mermaid svg g.subgraph rect,
+.mermaid svg .cluster rect.outer,
+.mermaid svg g.cluster > rect {
+  fill: none !important;
+  fill-opacity: 0 !important;
+  stroke: var(--border) !important;
+  stroke-width: 1px !important;
+  stroke-dasharray: 5 4 !important;
 }
 .mermaid svg .cluster-label text,
 .mermaid svg .cluster-label span {

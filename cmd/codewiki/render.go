@@ -430,14 +430,15 @@ body.dark .zoom-overlay { background: rgba(8, 10, 14, .96); }
   will-change: transform;
 }
 .zoom-stage.dragging { cursor: grabbing; }
-.zoom-stage svg {
-  max-width: none !important;
-  background: #fff;
+.zoom-stage svg { max-width: none !important; background: transparent !important; }
+.zoom-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 20px;
-  box-shadow: 0 8px 32px rgba(0,0,0,.12);
+  padding: 24px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.18);
+  display: inline-block;
 }
-body.dark .zoom-stage svg { background: #14161b; box-shadow: 0 8px 32px rgba(0,0,0,.5); }
 .zoom-bar {
   position: absolute; top: 14px; right: 18px;
   display: flex; gap: 8px; align-items: center; z-index: 2;
@@ -467,6 +468,9 @@ const siteJS = `
 function toggleTheme() {
   document.body.classList.toggle('dark');
   localStorage.setItem('cw-theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+  if (window.__cwRenderMermaid) {
+    try { window.__cwRenderMermaid(); } catch (e) {}
+  }
 }
 
 (function () {
@@ -514,20 +518,67 @@ function toggleTheme() {
 (function () {
   var diagrams = document.querySelectorAll('.mermaid');
   if (!diagrams.length) return;
+  diagrams.forEach(function (d) { d.dataset.src = d.textContent; });
+
   var s = document.createElement('script');
   s.src = 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js';
   s.onload = function () {
     try {
-      mermaid.initialize({
-        startOnLoad: false,
-        theme: document.body.classList.contains('dark') ? 'dark' : 'default',
-        securityLevel: 'loose'
-      });
-      mermaid.run({ nodes: diagrams });
+      renderMermaid();
     } catch (e) { fallback(); }
   };
   s.onerror = fallback;
   document.head.appendChild(s);
+
+  function renderMermaid() {
+    var nodes = document.querySelectorAll('.mermaid');
+    nodes.forEach(function (n) {
+      if (n.dataset.src) {
+        n.removeAttribute('data-processed');
+        n.innerHTML = n.dataset.src;
+      }
+    });
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.body.classList.contains('dark') ? 'dark' : 'default',
+      securityLevel: 'loose',
+      flowchart: { htmlLabels: true, useMaxWidth: true },
+      themeVariables: document.body.classList.contains('dark')
+        ? {
+            background: '#0d1117',
+            primaryColor: '#161b22',
+            primaryTextColor: '#e6edf3',
+            primaryBorderColor: '#3d444d',
+            lineColor: '#9aa4b0',
+            secondaryColor: '#1c2128',
+            tertiaryColor: '#0d1117',
+            mainBkg: '#161b22',
+            nodeBorder: '#3d444d',
+            clusterBkg: '#11161d',
+            clusterBorder: '#30363d',
+            titleColor: '#e6edf3',
+            edgeLabelBackground: '#0d1117'
+          }
+        : {
+            background: '#ffffff',
+            primaryColor: '#f6f8fa',
+            primaryTextColor: '#1f2328',
+            primaryBorderColor: '#c8d1da',
+            lineColor: '#57606a',
+            secondaryColor: '#eef1f4',
+            tertiaryColor: '#ffffff',
+            mainBkg: '#f6f8fa',
+            nodeBorder: '#c8d1da',
+            clusterBkg: '#fbfcfd',
+            clusterBorder: '#d1d9e0',
+            titleColor: '#1f2328',
+            edgeLabelBackground: '#ffffff'
+          }
+    });
+    mermaid.run({ nodes: nodes });
+  }
+
+  window.__cwRenderMermaid = renderMermaid;
 
   function fallback() {
     diagrams.forEach(function (d) {
@@ -640,10 +691,13 @@ function toggleTheme() {
         clone.setAttribute('height', parts[3]);
       }
     }
+    var card = document.createElement('div');
+    card.className = 'zoom-card';
+    card.appendChild(clone);
     stage.innerHTML = '';
-    stage.appendChild(clone);
+    stage.appendChild(card);
     overlay.classList.add('open');
-    fitTo(clone);
+    fitTo(card);
   }
 
   document.addEventListener('click', function (e) {

@@ -488,6 +488,9 @@ body.dark .zoom-overlay { background: rgba(8, 10, 14, .96); }
   will-change: transform;
 }
 .zoom-stage.dragging { cursor: grabbing; }
+.zoom-card.mermaid::after { display: none; }
+.zoom-card.mermaid svg { cursor: grab; }
+.zoom-stage.dragging .zoom-card.mermaid svg { cursor: grabbing; }
 .zoom-stage svg { max-width: none !important; background: transparent !important; }
 .zoom-card {
   background: var(--bg);
@@ -738,7 +741,15 @@ function toggleTheme() {
   function open(svg) {
     build();
     var clone = svg.cloneNode(true);
-    clone.removeAttribute('id');
+    var oldId = clone.getAttribute('id');
+    if (oldId) {
+      var newId = oldId + '-zoom';
+      clone.setAttribute('id', newId);
+      var st = clone.querySelector('style');
+      if (st && st.textContent) {
+        st.textContent = st.textContent.split('#' + oldId).join('#' + newId);
+      }
+    }
     clone.removeAttribute('width');
     clone.removeAttribute('height');
     var viewBox = clone.getAttribute('viewBox');
@@ -750,7 +761,7 @@ function toggleTheme() {
       }
     }
     var card = document.createElement('div');
-    card.className = 'zoom-card';
+    card.className = 'zoom-card mermaid';
     card.appendChild(clone);
     stage.innerHTML = '';
     stage.appendChild(card);

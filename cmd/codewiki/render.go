@@ -593,7 +593,7 @@ function toggleTheme() {
   diagrams.forEach(function (d) { d.dataset.src = d.textContent; });
 
   var s = document.createElement('script');
-  s.src = 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js';
+  s.src = '/assets/mermaid.min.js';
   s.onload = function () {
     try {
       renderMermaid();

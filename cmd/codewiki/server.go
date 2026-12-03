@@ -55,6 +55,7 @@ func cmdServe(args []string) int {
 	mux.HandleFunc("/api/status", srv.handleStatus)
 	mux.HandleFunc("/assets/app.css", srv.handleCSS)
 	mux.HandleFunc("/assets/app.js", srv.handleJS)
+	mux.HandleFunc("/assets/mermaid.min.js", srv.handleMermaid)
 
 	addr, ln, err := listenWithFallback(*host, p, 20)
 	if err != nil {

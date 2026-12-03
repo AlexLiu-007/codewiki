@@ -437,11 +437,14 @@ ul.tasks li.done { color: var(--muted); }
 .mermaid svg path.relation,
 .mermaid svg line.messageLine0,
 .mermaid svg line.messageLine1,
-.mermaid svg .actor-line,
-.mermaid svg .marker,
-.mermaid svg marker path {
+.mermaid svg .actor-line {
   stroke: var(--muted) !important;
+  fill: none !important;
+}
+.mermaid svg marker path,
+.mermaid svg marker polygon {
   fill: var(--muted) !important;
+  stroke: var(--muted) !important;
 }
 .mermaid svg .edgeLabel rect,
 .mermaid svg .edgeLabel foreignObject div {
@@ -451,12 +454,22 @@ ul.tasks li.done { color: var(--muted); }
 .mermaid svg .edgeLabel foreignObject div span {
   color: var(--fg) !important;
 }
+.mermaid svg g.cluster > rect,
+.mermaid svg g.cluster > path,
+.mermaid svg g.cluster > polygon,
+.mermaid svg g.subgraph > rect,
+.mermaid svg g.subgraph > path,
+.mermaid svg g.subgraph > polygon,
+.mermaid svg [class*="cluster"] > rect,
+.mermaid svg [class*="cluster"] > path,
+.mermaid svg [class*="cluster"] > polygon,
+.mermaid svg [class*="subgraph"] > rect,
+.mermaid svg [class*="subgraph"] > path,
+.mermaid svg [class*="subgraph"] > polygon,
 .mermaid svg .cluster rect,
-.mermaid svg g.cluster rect,
 .mermaid svg .subgraph rect,
-.mermaid svg g.subgraph rect,
-.mermaid svg .cluster rect.outer,
-.mermaid svg g.cluster > rect {
+.mermaid svg .flow-collapsed > rect,
+.mermaid svg .flow-collapsed > path {
   fill: none !important;
   fill-opacity: 0 !important;
   stroke: var(--border) !important;

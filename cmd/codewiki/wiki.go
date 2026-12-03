@@ -25,6 +25,8 @@ type WikiPage struct {
 	Evidence []string `json:"evidence"`
 	Routes    []string `json:"routes,omitempty"`
 	Tables    []string `json:"tables,omitempty"`
+	MustRoutes []string `json:"must_routes,omitempty"`
+	MustTables []string `json:"must_tables,omitempty"`
 	Sources   []string `json:"sources,omitempty"`
 	SourceSHA string   `json:"source_sha,omitempty"`
 	WrittenAt string   `json:"written_at,omitempty"`
@@ -95,7 +97,8 @@ func cmdWiki(args []string) int {
 			return 1
 		}
 		plan = p
-		fmt.Printf("  规划 %d 页，%d token\n", len(plan.Pages), tokens)
+		ar, at := assignCoverage(&facts, plan)
+		fmt.Printf("  规划 %d 页，%d token，覆盖分配 %d 路由 / %d 表\n", len(plan.Pages), tokens, ar, at)
 		for _, pg := range plan.Pages {
 			fmt.Printf("    [%s] %s\n", pg.Section, pg.Title)
 		}
@@ -184,6 +187,27 @@ func cmdWiki(args []string) int {
 		}
 	}
 
+	if *stage == "assign" {
+		if plan == nil {
+			if b, err := os.ReadFile(planPath); err == nil {
+				plan = &WikiPlan{}
+				_ = json.Unmarshal(b, plan)
+			}
+		}
+		if plan == nil {
+			fmt.Fprintln(os.Stderr, "缺少 wiki.json")
+			return 1
+		}
+		ar, at := assignCoverage(&facts, plan)
+		savePlan(plan, planPath)
+		fmt.Printf("覆盖分配：%d 路由 / %d 表\n", ar, at)
+		for _, p := range plan.Pages {
+			if len(p.MustRoutes) > 0 || len(p.MustTables) > 0 {
+				fmt.Printf("  %-40s %d 路由 · %d 表\n", truncate(p.Title, 40), len(p.MustRoutes), len(p.MustTables))
+			}
+		}
+	}
+
 	if *stage == "link" || *stage == "all" {
 		if plan == nil {
 			if b, err := os.ReadFile(planPath); err == nil {
@@ -197,7 +221,8 @@ func cmdWiki(args []string) int {
 	}
 
 	if *stage == "audit" {
-		return cmdAudit(&facts, outDir)
+		bp := filepath.Join(facts.Root, ".codewiki", "business-model.json")
+		return cmdAudit(&facts, loadBusinessModelForAudit(bp), outDir)
 	}
 
 	if *stage == "stamp" {
@@ -545,6 +570,28 @@ func writeOnePage(client *LLMClient, f *Facts, pg *WikiPage, outDir string) erro
 - erDiagram 复合键写 ` + "`PK, FK`" + `，不能写 ` + "`PK_FK`" + `。
 - 不要混用图类型：flowchart 的 ` + "`-. text .->`" + ` 不能出现在 sequenceDiagram 里。`
 
+	cover := ""
+	if len(pg.MustRoutes) > 0 || len(pg.MustTables) > 0 {
+		var cb strings.Builder
+		cb.WriteString("# 本页必须覆盖（audit 会逐条核对，缺一不合格）\n\n")
+		if len(pg.MustRoutes) > 0 {
+			cb.WriteString("路由：\n")
+			for _, r := range pg.MustRoutes {
+				cb.WriteString("- " + r + "\n")
+			}
+			cb.WriteString("\n")
+		}
+		if len(pg.MustTables) > 0 {
+			cb.WriteString("数据表：\n")
+			for _, t := range pg.MustTables {
+				cb.WriteString("- " + t + "\n")
+			}
+			cb.WriteString("\n")
+		}
+		cb.WriteString("这些名字必须原样出现在正文里（反引号包裹），并说明它们的职责与相互关系。\n\n")
+		cover = cb.String()
+	}
+
 	user := fmt.Sprintf(`# 本页任务
 
 **标题**：%s
@@ -554,11 +601,19 @@ func writeOnePage(client *LLMClient, f *Facts, pg *WikiPage, outDir string) erro
 **这页要讲清楚**：
 %s
 
+%s# 写作指标（程序会计算，不达标整页不合格）
+
+- 每千字至少 12 个反引号标识符（具体到函数名、字段名、常量名，不要写"系统会校验"这类空话）
+- 每千字至少 2 处 ` + "`Sources:`" + ` 引用
+- 涉及关系就画图；每张图至少 6 个节点，边要有语义（协议、条件、方向）
+- 状态流转必须用 ` + "`stateDiagram-v2`" + `，并标注转移条件
+- 每个技术判断句后面必须有出处；没有出处的判断宁可不写
+
 # 可用素材
 
 %s
 
-请直接输出这一页的 Markdown 正文（从一级标题开始，不要 frontmatter，不要代码围栏包裹整篇）。`, pg.Title, pg.Section, pg.Level, pg.Focus, ctx)
+请直接输出这一页的 Markdown 正文（从一级标题开始，不要 frontmatter，不要代码围栏包裹整篇）。`, pg.Title, pg.Section, pg.Level, pg.Focus, cover, ctx)
 
 	out, _, err := client.Complete(system, user)
 	if err != nil {
@@ -969,4 +1024,98 @@ func fixWikiMermaid(dir string) (int, int) {
 		}
 	}
 	return files, blocks
+}
+
+func assignCoverage(f *Facts, plan *WikiPlan) (int, int) {
+	if plan == nil || len(plan.Pages) == 0 {
+		return 0, 0
+	}
+	for i := range plan.Pages {
+		plan.Pages[i].MustRoutes = nil
+		plan.Pages[i].MustTables = nil
+	}
+
+	assignedRoutes := 0
+	for _, rt := range f.Routes {
+		best, bestScore := -1, 0
+		for i := range plan.Pages {
+			s := matchScore(rt.Path, &plan.Pages[i])
+			for _, ev := range plan.Pages[i].Evidence {
+				if ev != "" && strings.HasPrefix(rt.File, ev) {
+					s += 3
+				}
+			}
+			for _, w := range splitWords(rt.File) {
+				if len(w) >= 4 && !isStopWord(w) && strings.Contains(strings.ToLower(plan.Pages[i].Slug), w) {
+					s += 2
+				}
+			}
+			if s > bestScore {
+				bestScore, best = s, i
+			}
+		}
+		if best >= 0 && bestScore >= 1 {
+			plan.Pages[best].MustRoutes = append(plan.Pages[best].MustRoutes, rt.Method+" "+rt.Path)
+			assignedRoutes++
+		}
+	}
+
+	assignedTables := 0
+	for _, tb := range f.Tables {
+		best, bestScore := -1, 0
+		for i := range plan.Pages {
+			s := matchScore(tb.Name, &plan.Pages[i])
+			if s > bestScore {
+				bestScore, best = s, i
+			}
+		}
+		if best >= 0 && bestScore >= 1 {
+			plan.Pages[best].MustTables = append(plan.Pages[best].MustTables, tb.Name)
+			assignedTables++
+		}
+	}
+	return assignedRoutes, assignedTables
+}
+
+func matchScore(term string, p *WikiPage) int {
+	hay := strings.ToLower(p.Slug + " " + p.Title + " " + p.Focus + " " + strings.Join(p.Evidence, " "))
+	words := splitWords(term)
+	score := 0
+	for _, w := range words {
+		if len(w) < 3 {
+			continue
+		}
+		if isStopWord(w) {
+			continue
+		}
+		if strings.Contains(hay, w) {
+			score++
+		}
+	}
+	return score
+}
+
+func splitWords(s string) []string {
+	var out []string
+	var cur strings.Builder
+	for _, r := range strings.ToLower(s) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			cur.WriteRune(r)
+		} else if cur.Len() > 0 {
+			out = append(out, cur.String())
+			cur.Reset()
+		}
+	}
+	if cur.Len() > 0 {
+		out = append(out, cur.String())
+	}
+	return out
+}
+
+func isStopWord(w string) bool {
+	switch w {
+	case "the", "and", "for", "get", "post", "put", "patch", "delete", "api", "internal", "spaces", "space", "id":
+		return true
+	}
+	return false
 }

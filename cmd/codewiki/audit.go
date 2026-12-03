@@ -59,7 +59,13 @@ var qualityTargets = struct {
 	MaxUncitedRate:  0.35,
 }
 
-var requiredFigureTypes = []string{"flowchart", "sequenceDiagram", "stateDiagram", "erDiagram"}
+func requiredFigureTypesFor(f *Facts) []string {
+	types := []string{"flowchart", "sequenceDiagram", "stateDiagram"}
+	if len(f.Tables) > 0 {
+		types = append(types, "erDiagram")
+	}
+	return types
+}
 
 func runAudit(f *Facts, bm *BusinessModel, links *WikiLinks, outDir string) (*AuditReport, error) {
 	r := &AuditReport{
@@ -75,7 +81,7 @@ func runAudit(f *Facts, bm *BusinessModel, links *WikiLinks, outDir string) (*Au
 		r.TotalUncited += p.Uncited
 	}
 
-	for _, want := range requiredFigureTypes {
+	for _, want := range requiredFigureTypesFor(f) {
 		found := false
 		for k := range r.FigureTypes {
 			if strings.HasPrefix(k, want) {
@@ -235,7 +241,7 @@ func runAudit(f *Facts, bm *BusinessModel, links *WikiLinks, outDir string) (*Au
 		{Name: "业务域覆盖", Value: domainCov * 100, Target: qualityTargets.DomainCoverage * 100, Unit: "%", Pass: domainTotal == 0 || domainCov >= qualityTargets.DomainCoverage},
 		{Name: "业务链路覆盖", Value: journeyCov * 100, Target: qualityTargets.JourneyCoverage * 100, Unit: "%", Pass: journeyTotal == 0 || journeyCov >= qualityTargets.JourneyCoverage},
 		{Name: "图类型完整", Value: figureValue, Target: 100, Unit: "%", Pass: figureComplete},
-		{Name: "状态机覆盖", Value: stateCov * 100, Target: qualityTargets.StateCoverage * 100, Unit: "%", Pass: stateCov >= qualityTargets.StateCoverage},
+		{Name: "状态机覆盖", Value: stateCov * 100, Target: qualityTargets.StateCoverage * 100, Unit: "%", Pass: len(stateTables) == 0 || stateCov >= qualityTargets.StateCoverage},
 		{Name: "标识符密度", Value: identDens, Target: qualityTargets.IdentDensity, Unit: "/千字", Pass: identDens >= qualityTargets.IdentDensity},
 		{Name: "出处密度", Value: citeDens, Target: qualityTargets.CiteDensity, Unit: "/千字", Pass: citeDens >= qualityTargets.CiteDensity},
 		{Name: "图节点密度", Value: r.AvgNodesPerFigure, Target: qualityTargets.MinNodeDensity, Unit: "节点/图", Pass: r.AvgNodesPerFigure >= qualityTargets.MinNodeDensity},

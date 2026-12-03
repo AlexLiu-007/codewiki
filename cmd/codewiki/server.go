@@ -335,6 +335,17 @@ var wikiSectionOrder = []string{
 	"其他",
 }
 
+var wikiSectionKeywords = [][]string{
+	{"系统概览", "系统总览", "概览", "总览", "整体"},
+	{"快速", "上手", "开始", "启动", "入门"},
+	{"架构", "拓扑"},
+	{"核心交互", "核心业务", "核心集成", "业务链路", "链路"},
+	{"平台机制", "机制", "安全", "认证", "授权"},
+	{"执行", "协议", "异步", "集成"},
+	{"前端", "界面", "UI"},
+	{"工程", "质量", "运维", "测试", "部署"},
+}
+
 func wikiSectionRank(s string) int {
 	if s == "index" || s == "README" || s == "项目 Wiki" || s == "项目wiki" {
 		return -1
@@ -344,12 +355,14 @@ func wikiSectionRank(s string) int {
 			return i
 		}
 	}
-	for i, k := range wikiSectionOrder {
-		if strings.HasPrefix(s, k) || strings.HasPrefix(k, s) {
-			return i
+	for i, kws := range wikiSectionKeywords {
+		for _, kw := range kws {
+			if strings.Contains(s, kw) {
+				return i
+			}
 		}
 	}
-	return len(wikiSectionOrder)
+	return len(wikiSectionKeywords)
 }
 
 func (s *docServer) navGroups() []navGroup {

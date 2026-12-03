@@ -11,9 +11,12 @@ import (
 	"regexp"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
+
+var assetVer = strconv.FormatInt(time.Now().Unix(), 36)
 
 func cmdServe(args []string) int {
 	fs := newFlagSet("serve")
@@ -470,7 +473,7 @@ func (s *docServer) renderShell(w http.ResponseWriter, activeSlug string, body [
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>codewiki</title>
-<link rel="stylesheet" href="/assets/app.css">
+<link rel="stylesheet" href="/assets/app.css?v={ASSET_VER}">
 </head><body>
 <header class="topbar">
   <button class="menu-btn" onclick="document.body.classList.toggle('nav-open')">☰</button>
@@ -483,8 +486,9 @@ func (s *docServer) renderShell(w http.ResponseWriter, activeSlug string, body [
   <main class="content" id="content">` + main + `</main>
 </div>
 <div id="search-results" class="search-results hidden"></div>
-<script src="/assets/app.js"></script>
+<script src="/assets/app.js?v={ASSET_VER}"></script>
 </body></html>`
+	page = strings.ReplaceAll(page, "{ASSET_VER}", assetVer)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write([]byte(page))
@@ -512,11 +516,13 @@ func (s *docServer) renderLanding(pages []pageEntry, totalTODO int) string {
 
 func (s *docServer) handleCSS(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache, must-revalidate")
 	_, _ = w.Write([]byte(siteCSS))
 }
 
 func (s *docServer) handleJS(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache, must-revalidate")
 	_, _ = w.Write([]byte(siteJS))
 }
 

@@ -410,6 +410,64 @@ ul.tasks li.done { color: var(--muted); }
   .content { padding: 20px 18px 100px; }
 }
 
+.mermaid svg .node rect,
+.mermaid svg .node polygon,
+.mermaid svg .node circle,
+.mermaid svg .node path,
+.mermaid svg .cluster rect,
+.mermaid svg rect.actor,
+.mermaid svg .er.entityBox,
+.mermaid svg .er.attributeBoxEven,
+.mermaid svg .er.attributeBoxOdd {
+  fill: var(--code-bg) !important;
+  stroke: var(--border) !important;
+}
+.mermaid svg .nodeLabel,
+.mermaid svg .edgeLabel,
+.mermaid svg text,
+.mermaid svg tspan,
+.mermaid svg .label,
+.mermaid svg .er.entityLabel,
+.mermaid svg .messageText,
+.mermaid svg .actor {
+  fill: var(--fg) !important;
+  color: var(--fg) !important;
+}
+.mermaid svg .edgePath path,
+.mermaid svg path.flowchart-link,
+.mermaid svg path.relation,
+.mermaid svg line.messageLine0,
+.mermaid svg line.messageLine1,
+.mermaid svg .actor-line,
+.mermaid svg .marker,
+.mermaid svg marker path {
+  stroke: var(--muted) !important;
+  fill: var(--muted) !important;
+}
+.mermaid svg .edgeLabel rect,
+.mermaid svg .edgeLabel foreignObject div {
+  fill: var(--bg) !important;
+  background: var(--bg) !important;
+}
+.mermaid svg .edgeLabel foreignObject div span {
+  color: var(--fg) !important;
+}
+.mermaid svg .cluster-label text,
+.mermaid svg .cluster-label span {
+  fill: var(--muted) !important;
+  color: var(--muted) !important;
+}
+.mermaid svg .stateGroup rect,
+.mermaid svg .statediagram-cluster rect {
+  fill: var(--code-bg) !important;
+  stroke: var(--border) !important;
+}
+.mermaid svg .transition path {
+  stroke: var(--muted) !important;
+}
+.mermaid svg .er.relationshipLine {
+  stroke: var(--muted) !important;
+}
 .mermaid { position: relative; }
 .mermaid svg { cursor: zoom-in; max-width: 100%; height: auto; }
 .mermaid::after {

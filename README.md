@@ -171,8 +171,35 @@ codewiki wiki ... -stage write -force
 | `outline` | 生成十类结构化文档骨架 | 否 |
 | `enrich` | 用 LLM 填充骨架里的 `need` 占位 | 是 |
 | `verify` | 校验出处哈希、未填充占位、mermaid 语法 | 否 |
+| `ask` | 基于已生成的文档回答问题，带出处 | 是 |
 | `serve` | 本地文档站点 | 否 |
 | `config` | 模型配置与连通性测试 | 是 |
+
+## 提问
+
+文档生成之后可以直接提问，不用翻源码：
+
+```bash
+codewiki ask -root /path/to/repo -facts facts.json -docs wiki "会话空闲后是怎么回收的"
+```
+
+它从问题里抽取实体（符号名、表名、路由、文件路径），查 `links.json` 定位页面，
+用全文检索补漏，材料不足时读对应源码，最后由模型合成带出处的回答：
+
+```
+结论：会话空闲后不是立即销毁，而是由 `Hub.ReapSessions()` 周期性扫描，
+回收同时满足"无页面、无历史"的会话。…
+Sources: [hub.go](go/pkg/server/hub.go#L548-L585)
+```
+
+只看命中页面、不花 token：
+
+```bash
+codewiki ask -root /path/to/repo -facts facts.json -docs wiki -hits "MCP 工具怎么注册"
+```
+
+`-hits` 会打印每页的得分和命中原因（符号名、表名、路由、文件），
+可以用来判断文档覆盖是否够——搜不到说明这块文档有缺口。
 
 ## 设计要点
 

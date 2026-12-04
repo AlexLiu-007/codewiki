@@ -371,6 +371,43 @@ node -e "const l=require('./wiki/links.json'); console.log(l.by_file['apps/api/s
 
 索引同样用于增量更新：每页在 `wiki.json` 里记着依赖文件的哈希（`source_sha`），`-stage write` 只重写哈希变了的页。
 
+## 提问：直接问代码和业务
+
+文档生成之后，可以直接基于它回答问题，不需要读源码。
+
+```bash
+codewiki ask -root <repo> -facts <facts.json> -docs <wiki目录> "会话空闲后是怎么回收的"
+```
+
+流程：从问题里抽取实体（符号名、表名、路由、文件路径）→ 查 `links.json` 定位页面 → 全文检索补漏 → 材料不足时读对应源码 → LLM 合成带出处的回答。
+
+输出形如：
+
+```
+结论：会话空闲后不是立即销毁，而是由 `Hub.ReapSessions()` 周期性扫描，
+回收同时满足"无页面、无历史"的会话。…
+Sources: [hub.go](go/pkg/server/hub.go#L548-L585)
+```
+
+只想知道哪几页相关、不想花 token 时用 `-hits`：
+
+```bash
+codewiki ask -root <repo> -facts <facts.json> -docs <wiki> -hits "MCP 工具怎么注册"
+```
+
+```
+1. [245.5] 空闲会话由统一生命周期策略回收… — idle-session-lifecycle
+2. [130.8] 测试围绕聊天传递、工具调用… — test-strategy-and-verification-matrix
+```
+
+适合的场景：
+
+- 新人问「这块怎么工作」，比翻文档快
+- 改代码前确认影响面（问「X 依赖哪些模块」）
+- 验证文档是否讲清了某个机制（答不上来说明文档有缺口）
+
+回答里的每个技术判断都带出处，可以直接跳到源码核对。
+
 ## 质量门禁
 
 `audit` 把「写得好不好」变成可计算、可失败的检查，阈值写在程序里而非提示词里：

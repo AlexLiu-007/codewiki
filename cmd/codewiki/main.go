@@ -23,6 +23,8 @@ func main() {
 	cmd := args[0]
 	rest := args[1:]
 	switch cmd {
+	case "ask":
+		os.Exit(cmdAsk(rest))
 	case "audit":
 		os.Exit(cmdAuditFromArgs(rest))
 	case "wiki":

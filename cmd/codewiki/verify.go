@@ -39,25 +39,25 @@ type RefResult struct {
 }
 
 type VerifyReport struct {
-	Schema      int         `json:"schema"`
-	Tool        string      `json:"tool"`
-	CheckedAt   string      `json:"checked_at"`
-	DocsDir     string      `json:"docs_dir"`
-	DocsScanned int         `json:"docs_scanned"`
-	TotalRefs   int         `json:"total_refs"`
-	OK          int         `json:"ok"`
-	Stale       int         `json:"stale"`
-	MissingFile int         `json:"missing_file"`
-	BadRange    int         `json:"bad_range"`
-	LineDrift   int         `json:"line_drift"`
-	NoRefDocs   []string    `json:"docs_without_any_ref"`
-	OrphanFiles []string    `json:"files_no_doc_references"`
-	Coverage    float64     `json:"symbol_coverage_pct"`
-	MissingSym  int         `json:"symbols_without_doc"`
-	Incomplete  int         `json:"unfilled_placeholders"`
-	Mermaid     int         `json:"mermaid_issues"`
+	Schema      int            `json:"schema"`
+	Tool        string         `json:"tool"`
+	CheckedAt   string         `json:"checked_at"`
+	DocsDir     string         `json:"docs_dir"`
+	DocsScanned int            `json:"docs_scanned"`
+	TotalRefs   int            `json:"total_refs"`
+	OK          int            `json:"ok"`
+	Stale       int            `json:"stale"`
+	MissingFile int            `json:"missing_file"`
+	BadRange    int            `json:"bad_range"`
+	LineDrift   int            `json:"line_drift"`
+	NoRefDocs   []string       `json:"docs_without_any_ref"`
+	OrphanFiles []string       `json:"files_no_doc_references"`
+	Coverage    float64        `json:"symbol_coverage_pct"`
+	MissingSym  int            `json:"symbols_without_doc"`
+	Incomplete  int            `json:"unfilled_placeholders"`
+	Mermaid     int            `json:"mermaid_issues"`
 	MermaidList []MermaidIssue `json:"mermaid_details,omitempty"`
-	Results     []RefResult `json:"results"`
+	Results     []RefResult    `json:"results"`
 }
 
 func cmdVerify(args []string) int {

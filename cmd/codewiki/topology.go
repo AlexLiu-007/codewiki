@@ -285,7 +285,6 @@ func renderDomainStructure(f *Facts, core []Symbol) (string, bool) {
 	return b.String(), true
 }
 
-
 func mermaidLabelWide(s string) string {
 	s = strings.ReplaceAll(s, `"`, "'")
 	s = strings.ReplaceAll(s, "\n", " ")

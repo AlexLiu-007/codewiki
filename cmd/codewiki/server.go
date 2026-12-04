@@ -267,7 +267,6 @@ func writeJSONResp(w http.ResponseWriter, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-
 type navPage struct {
 	Slug  string
 	Title string

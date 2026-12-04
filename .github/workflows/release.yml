@@ -76,9 +76,6 @@ jobs:
           node-version: '20'
           registry-url: 'https://registry.npmjs.org'
 
-      - name: Upgrade npm for trusted publishing
-        run: npm install -g npm@latest
-
       - name: Resolve version from tag
         id: ver
         run: |
@@ -137,7 +134,7 @@ jobs:
               echo "skip ${name}@${version} (exists)"
               continue
             fi
-            (cd "$dir" && npm publish --access public --provenance)
+            (cd "$dir" && npx --yes npm@latest publish --access public --provenance)
             echo "published ${name}@${version}"
           done
 
@@ -149,7 +146,7 @@ jobs:
             echo "skip main package (exists)"
             exit 0
           fi
-          (cd npm/codewiki && npm publish --access public --provenance)
+          (cd npm/codewiki && npx --yes npm@latest publish --access public --provenance)
           echo "published @myg133/codewiki@${version}"
 
   github-release:

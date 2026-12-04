@@ -3,33 +3,33 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"os"
 	"path/filepath"
-	"hash/fnv"
 	"regexp"
+	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
-	"sort"
-	"strings"
 )
 
 type WikiPage struct {
-	Slug     string   `json:"slug"`
-	Title    string   `json:"title"`
-	Section  string   `json:"section"`
-	Group    string   `json:"group,omitempty"`
-	Level    string   `json:"level"`
-	Focus    string   `json:"focus"`
-	Evidence []string `json:"evidence"`
-	Routes    []string `json:"routes,omitempty"`
-	Tables    []string `json:"tables,omitempty"`
+	Slug       string   `json:"slug"`
+	Title      string   `json:"title"`
+	Section    string   `json:"section"`
+	Group      string   `json:"group,omitempty"`
+	Level      string   `json:"level"`
+	Focus      string   `json:"focus"`
+	Evidence   []string `json:"evidence"`
+	Routes     []string `json:"routes,omitempty"`
+	Tables     []string `json:"tables,omitempty"`
 	MustRoutes []string `json:"must_routes,omitempty"`
 	MustTables []string `json:"must_tables,omitempty"`
-	Sources   []string `json:"sources,omitempty"`
-	SourceSHA string   `json:"source_sha,omitempty"`
-	WrittenAt string   `json:"written_at,omitempty"`
+	Sources    []string `json:"sources,omitempty"`
+	SourceSHA  string   `json:"source_sha,omitempty"`
+	WrittenAt  string   `json:"written_at,omitempty"`
 }
 
 type WikiPlan struct {
@@ -605,9 +605,9 @@ func writeOnePage(client *LLMClient, f *Facts, pg *WikiPage, outDir string) erro
 %s# 写作指标（程序会计算，不达标整页不合格）
 
 - 每千字至少 12 个反引号标识符（具体到函数名、字段名、常量名，不要写"系统会校验"这类空话）
-- 每千字至少 2 处 ` + "`Sources:`" + ` 引用
+- 每千字至少 2 处 `+"`Sources:`"+` 引用
 - 涉及关系就画图；每张图至少 6 个节点，边要有语义（协议、条件、方向）
-- 状态流转必须用 ` + "`stateDiagram-v2`" + `，并标注转移条件
+- 状态流转必须用 `+"`stateDiagram-v2`"+`，并标注转移条件
 - 每个技术判断句后面必须有出处；没有出处的判断宁可不写
 
 # 可用素材
@@ -794,6 +794,7 @@ func expandEvidence(f *Facts, rel string) ([]string, []Symbol) {
 	}
 	return files, syms
 }
+
 var (
 	reCitation = regexp.MustCompile(`\[([^\]]+)\]\(([^)\s#]+)(?:#L(\d+)(?:-L(\d+))?)?\)`)
 	citeCache  = map[string]int{}

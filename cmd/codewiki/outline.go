@@ -803,10 +803,10 @@ func renderBusinessTables(f *Facts) string {
 	b.WriteString("## 业务规则与不变式\n\n")
 	b.WriteString("> 只写代码里真正强制执行的规则。每条都要能指到校验代码。\n\n")
 	b.WriteString("| 规则 | 强制点（文件:行） | 违反后果 |\n|---|---|---|\n")
-	
+
 	b.WriteString("## 术语表\n\n")
 	b.WriteString("| 业务术语 | 代码标识符 | 备注 |\n|---|---|---|\n")
-	
+
 	return b.String()
 }
 
@@ -939,7 +939,6 @@ func renderArchitecture(f *Facts, bm *BusinessModel) string {
 
 	b.WriteString("## 决策记录（ADR）\n\n")
 	b.WriteString("| 日期 | 决策 | 备选方案 | 理由 | 后果 |\n|---|---|---|---|---|\n")
-	
 
 	b.WriteString("## 横切关注点\n\n")
 	b.WriteString("| 关注点 | 实现位置 | 说明 |\n|---|---|---|\n")
@@ -1826,7 +1825,6 @@ func renderOnboarding(f *Facts) string {
 	b.WriteString("### 加一个字段\n\n<!-- need: 加字段的步骤清单 -->\n\n### 加一个端点\n\n<!-- need: 加端点的步骤清单 -->\n\n### 加一个配置项\n\n<!-- need: 加配置项的步骤清单 -->\n\n")
 
 	b.WriteString("## 踩坑清单\n\n")
-	
 
 	if len(mods) > 0 {
 		first := mods[0]

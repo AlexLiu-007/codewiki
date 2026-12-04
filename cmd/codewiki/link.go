@@ -27,12 +27,12 @@ type PageLink struct {
 }
 
 type WikiLinks struct {
-	Version  int                  `json:"version"`
-	Pages    []*PageLink          `json:"pages"`
-	ByFile   map[string][]string  `json:"by_file"`
-	ByTable  map[string][]string  `json:"by_table"`
-	ByRoute  map[string][]string  `json:"by_route"`
-	BySymbol map[string][]string  `json:"by_symbol"`
+	Version  int                 `json:"version"`
+	Pages    []*PageLink         `json:"pages"`
+	ByFile   map[string][]string `json:"by_file"`
+	ByTable  map[string][]string `json:"by_table"`
+	ByRoute  map[string][]string `json:"by_route"`
+	BySymbol map[string][]string `json:"by_symbol"`
 }
 
 var (

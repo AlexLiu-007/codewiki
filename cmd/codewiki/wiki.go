@@ -220,6 +220,10 @@ func cmdWiki(args []string) int {
 		}
 	}
 
+	if *stage == "glossary" {
+		return cmdGlossary(&facts, outDir, "", !*skipCite)
+	}
+
 	if *stage == "audit" {
 		bp := filepath.Join(facts.Root, ".codewiki", "business-model.json")
 		return cmdAudit(&facts, loadBusinessModelForAudit(bp), outDir)

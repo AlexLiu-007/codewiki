@@ -159,16 +159,14 @@ func extractEntities(f *Facts, question string) (symbols, tables, routes, files 
 	return
 }
 
-func scoreAskDocs(docs []askDoc, qterms []string) []askHit {
-	if len(docs) == 0 || len(qterms) == 0 {
+func scoreAskDocs(docs []askDoc, weights map[string]float64) []askHit {
+	if len(docs) == 0 || len(weights) == 0 {
 		return nil
 	}
 	df := map[string]int{}
 	for _, d := range docs {
-		seen := map[string]bool{}
-		for _, t := range qterms {
-			if d.TF[t] > 0 && !seen[t] {
-				seen[t] = true
+		for t := range weights {
+			if d.TF[t] > 0 {
 				df[t]++
 			}
 		}
@@ -177,17 +175,15 @@ func scoreAskDocs(docs []askDoc, qterms []string) []askHit {
 	var hits []askHit
 	for _, d := range docs {
 		var score float64
-		var matched []string
-		for _, t := range qterms {
+		for t, weight := range weights {
 			tf := d.TF[t]
 			if tf == 0 {
 				continue
 			}
 			idf := math.Log(float64(len(docs)+1) / float64(df[t]+1))
-			w := float64(tf) * (idf + 0.5)
+			w := float64(tf) * (idf + 0.5) * weight
 			if strings.Contains(strings.ToLower(d.Title), t) {
-				w *= 2.5
-				matched = append(matched, t)
+				w += 28 * weight
 			}
 			score += w
 		}
@@ -338,6 +334,7 @@ func cmdAsk(args []string) int {
 	factsPath := fs.String("facts", "", "facts.json 路径")
 	docs := fs.String("docs", "", "wiki 文档目录")
 	showHits := fs.Bool("hits", false, "只显示检索命中的页面，不调用 LLM")
+	noRewrite := fs.Bool("no-rewrite", false, "禁用查询改写（改写会多一次模型调用，但检索更准）")
 	maxBytes := fs.Int("max-context", 90000, "送给模型的材料上限（字节）")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -377,8 +374,40 @@ func cmdAsk(args []string) int {
 	}
 
 	symbols, tables, routes, files := extractEntities(&facts, question)
-	qterms := tokenizeAsk(question)
-	hits := scoreAskDocs(docsList, qterms)
+
+	cfg := loadLLMConfig()
+	key := resolveAPIKey(cfg.Provider)
+
+	var client *LLMClient
+	if key != "" && !*showHits {
+		client = newLLMClient(cfg, key)
+	}
+
+	searchText := question
+	if client != nil && !*noRewrite {
+		if rw, rerr := rewriteQuery(client, docsList, question); rerr == nil && rw != "" {
+			searchText = question + " " + rw
+		}
+	}
+
+	syn := loadGlossary(resolveGlossaryPath(dd, facts.Root))
+	if syn == nil {
+		syn = buildCooccurrence(docsList)
+	}
+
+	baseTerms := tokenizeAsk(searchText)
+	expanded := syn.expand(baseTerms)
+	weights := map[string]float64{}
+	for _, t := range baseTerms {
+		weights[t] = 1.0
+	}
+	for _, t := range expanded {
+		if _, ok := weights[t]; !ok {
+			weights[t] = 0.8
+		}
+	}
+
+	hits := scoreAskDocs(docsList, weights)
 	hits = boostByIndex(hits, links, symbols, tables, routes, files)
 
 	if len(hits) == 0 {
@@ -414,17 +443,11 @@ func cmdAsk(args []string) int {
 		return 0
 	}
 
-	cfg := loadLLMConfig()
-	if cfg.MaxTokens < 4096 {
-		cfg.MaxTokens = 4096
-	}
-	key := resolveAPIKey(cfg.Provider)
-	if key == "" {
+	if client == nil {
 		fmt.Fprintln(os.Stderr, "未配置 API key，先运行 codewiki config -set-key <key>")
 		fmt.Fprintln(os.Stderr, "或用 -hits 只查看检索结果")
 		return 1
 	}
-	client := newLLMClient(cfg, key)
 
 	ctx := buildAskContext(docsList, hits, &facts, symbols, tables, files, *maxBytes)
 
@@ -501,4 +524,37 @@ func loadLinksFile(path string) *WikiLinks {
 		return nil
 	}
 	return l
+}
+
+func rewriteQuery(client *LLMClient, docs []askDoc, question string) (string, error) {
+	var b strings.Builder
+	b.WriteString("## 文档页面标题\n\n")
+	for i, d := range docs {
+		if i >= 40 {
+			break
+		}
+		fmt.Fprintf(&b, "- %s\n", d.Title)
+	}
+
+	system := `把用户的问题改写成检索用的关键词。
+
+规则：
+- 只输出关键词，不要解释、不要标点、不要引号
+- 用文档里实际出现的术语代替口语说法
+- 保留问题里的专有名词（函数名、路由、配置项）
+- 补上问题隐含但未写出的相关概念
+- 输出不超过 20 个词，用空格分隔`
+
+	user := fmt.Sprintf("%s\n\n问题：%s\n\n输出关键词：", b.String(), question)
+
+	out, _, err := client.Complete(system, user)
+	if err != nil {
+		return "", err
+	}
+	out = strings.TrimSpace(stripThinkBlocks(out))
+	out = strings.ReplaceAll(out, "\n", " ")
+	if len([]rune(out)) > 200 {
+		out = string([]rune(out)[:200])
+	}
+	return out, nil
 }

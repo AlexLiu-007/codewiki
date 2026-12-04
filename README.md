@@ -60,24 +60,53 @@ pwsh ./build.ps1        # Windows
 
 ## 发布
 
-维护者流程，由 `.github/workflows/release.yml` 自动完成。
+### 本地手动发布
+
+```bash
+node npm/gen-platforms.js
+
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags '-s -w' \
+  -o npm/codewiki-win32-x64/bin/codewiki.exe ./cmd/codewiki
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-s -w' \
+  -o npm/codewiki-linux-x64/bin/codewiki ./cmd/codewiki
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags '-s -w' \
+  -o npm/codewiki-linux-arm64/bin/codewiki ./cmd/codewiki
+CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags '-s -w' \
+  -o npm/codewiki-darwin-x64/bin/codewiki ./cmd/codewiki
+CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags '-s -w' \
+  -o npm/codewiki-darwin-arm64/bin/codewiki ./cmd/codewiki
+
+npm login
+node npm/publish.js --dry-run
+node npm/publish.js
+```
+
+`publish.js` 会先发 5 个平台子包，全部成功后才发主包；已存在的版本自动跳过。
+
+### CI 自动发布（OIDC）
+
+推 tag 触发：
 
 ```bash
 git tag v0.2.0
 git push origin v0.2.0
 ```
 
-打 tag 后 CI 会：
+首次发布必须在本地完成（包的设置页需要包已存在才能配置 trusted publisher）。之后在 npm 上为每个包配置 Trusted Publisher：
 
-1. 交叉编译 5 个平台的二进制
-2. 生成 `@myg133/codewiki-{platform}` 子包并逐个发布
-3. 同步主包版本与 `optionalDependencies`，发布 `@myg133/codewiki`
-4. 在 GitHub Releases 上传 `.zip` / `.tar.gz`
+```
+npmjs.com/package/@myg133/codewiki/access
+  → Trusted Publisher
+  → GitHub Actions
+  → Organization: myg133
+  → Repository: codewiki
+  → Workflow: release.yml
+```
 
-发布前需要在仓库 Settings → Secrets 配置 `NPM_TOKEN`（npm Automation token，
-scope 需包含 `@myg133`）。
+配置后 workflow 通过 GitHub OIDC 换取短期凭证，**不需要 NPM_TOKEN secret**，
+并且发布时自动附带 provenance 签名（`--provenance`）。
 
-版本已存在时会跳过，重复触发同一个 tag 是安全的。
+需要为 5 个平台子包同样配置一遍。
 
 ## 快速开始
 

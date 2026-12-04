@@ -1,0 +1,19 @@
+{
+  "name": "@myg133/codewiki-darwin-x64",
+  "version": "0.1.0",
+  "description": "codewiki binary for darwin-x64",
+  "license": "MIT",
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "files": [
+    "bin/"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/myg133/codewiki.git"
+  }
+}

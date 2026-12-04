@@ -1,0 +1,183 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+env:
+  GO_VERSION: '1.21'
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: win32-x64
+            goos: windows
+            goarch: amd64
+            exe: codewiki.exe
+          - platform: linux-x64
+            goos: linux
+            goarch: amd64
+            exe: codewiki
+          - platform: linux-arm64
+            goos: linux
+            goarch: arm64
+            exe: codewiki
+          - platform: darwin-x64
+            goos: darwin
+            goarch: amd64
+            exe: codewiki
+          - platform: darwin-arm64
+            goos: darwin
+            goarch: arm64
+            exe: codewiki
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+
+      - name: Build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: '0'
+        run: |
+          mkdir -p dist/${{ matrix.platform }}
+          go build -trimpath -ldflags '-s -w' \
+            -o dist/${{ matrix.platform }}/${{ matrix.exe }} ./cmd/codewiki
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin-${{ matrix.platform }}
+          path: dist/${{ matrix.platform }}/*
+          if-no-files-found: error
+
+  publish-npm:
+    name: Publish to npm
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Resolve version from tag
+        id: ver
+        run: |
+          TAG="${GITHUB_REF#refs/tags/v}"
+          echo "version=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Download binaries
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: bin-*
+          merge-multiple: false
+
+      - name: Generate platform packages
+        env:
+          CODEWIKI_VERSION: ${{ steps.ver.outputs.version }}
+        run: node npm/gen-platforms.js
+
+      - name: Place binaries
+        run: |
+          set -euo pipefail
+          for dir in dist/bin-*; do
+            platform="${dir#dist/bin-}"
+            target="npm/codewiki-${platform}/bin"
+            mkdir -p "$target"
+            cp "$dir"/* "$target"/
+            if [ -f "$target/codewiki" ]; then
+              chmod +x "$target/codewiki"
+            fi
+            echo "placed $(ls "$target") into codewiki-${platform}"
+          done
+
+      - name: Sync main package version
+        env:
+          CODEWIKI_VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          node -e "
+          const fs = require('fs');
+          const p = 'npm/codewiki/package.json';
+          const pkg = JSON.parse(fs.readFileSync(p, 'utf8'));
+          pkg.version = process.env.CODEWIKI_VERSION;
+          for (const k of Object.keys(pkg.optionalDependencies || {})) {
+            pkg.optionalDependencies[k] = process.env.CODEWIKI_VERSION;
+          }
+          fs.writeFileSync(p, JSON.stringify(pkg, null, 2) + '\n');
+          "
+
+      - name: Publish platform packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          for platform in win32-x64 linux-x64 linux-arm64 darwin-x64 darwin-arm64; do
+            dir="npm/codewiki-${platform}"
+            name="@myg133/codewiki-${platform}"
+            version="${{ steps.ver.outputs.version }}"
+            if npm view "${name}@${version}" version >/dev/null 2>&1; then
+              echo "skip ${name}@${version} (exists)"
+              continue
+            fi
+            (cd "$dir" && npm publish --access public)
+            echo "published ${name}@${version}"
+          done
+
+      - name: Publish main package
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          version="${{ steps.ver.outputs.version }}"
+          if npm view "@myg133/codewiki@${version}" version >/dev/null 2>&1; then
+            echo "skip main package (exists)"
+            exit 0
+          fi
+          (cd npm/codewiki && npm publish --access public)
+          echo "published @myg133/codewiki@${version}"
+
+  github-release:
+    name: GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: bin-*
+          merge-multiple: false
+
+      - name: Package archives
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          for dir in dist/bin-*; do
+            platform="${dir#dist/bin-}"
+            if [ -f "$dir/codewiki.exe" ]; then
+              (cd "$dir" && zip -q "../../out/codewiki-${platform}.zip" codewiki.exe)
+            else
+              (cd "$dir" && tar -czf "../../out/codewiki-${platform}.tar.gz" codewiki)
+            fi
+          done
+          ls -lh out
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          generate_release_notes: true

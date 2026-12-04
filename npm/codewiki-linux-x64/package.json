@@ -1,0 +1,19 @@
+{
+  "name": "@myg133/codewiki-linux-x64",
+  "version": "0.1.0",
+  "description": "codewiki binary for linux-x64",
+  "license": "MIT",
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "files": [
+    "bin/"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/myg133/codewiki.git"
+  }
+}

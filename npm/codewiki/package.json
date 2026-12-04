@@ -1,0 +1,34 @@
+{
+  "name": "@myg133/codewiki",
+  "version": "0.1.0",
+  "description": "从源码生成人类可读、可校验的项目文档",
+  "keywords": [
+    "documentation",
+    "wiki",
+    "code-analysis",
+    "mermaid",
+    "llm"
+  ],
+  "license": "MIT",
+  "bin": {
+    "codewiki": "bin/codewiki.js"
+  },
+  "files": [
+    "bin/codewiki.js",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=16"
+  },
+  "optionalDependencies": {
+    "@myg133/codewiki-win32-x64": "0.1.0",
+    "@myg133/codewiki-linux-x64": "0.1.0",
+    "@myg133/codewiki-linux-arm64": "0.1.0",
+    "@myg133/codewiki-darwin-x64": "0.1.0",
+    "@myg133/codewiki-darwin-arm64": "0.1.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/myg133/codewiki.git"
+  }
+}

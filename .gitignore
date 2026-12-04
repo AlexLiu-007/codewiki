@@ -14,3 +14,12 @@ Thumbs.db
 
 node_modules/
 package-lock.json
+
+npm/codewiki-*/bin/codewiki
+npm/codewiki-*/bin/codewiki.exe
+npm/platforms.json
+dist/
+out/
+*.tgz
+npm/codewiki-*/bin/codewiki
+npm/codewiki-*/bin/codewiki.exe

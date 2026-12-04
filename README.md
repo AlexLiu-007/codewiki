@@ -32,6 +32,53 @@ pwsh ./build.ps1
 
 把 `skill/` 目录复制到 `.agents/skills/codewiki`（或任意 skill 目录）即可使用。
 
+## 安装
+
+```bash
+npm install -g @myg133/codewiki
+codewiki --help
+```
+
+或免安装直接运行：
+
+```bash
+npx @myg133/codewiki scan -root . -out facts.json
+```
+
+支持 `win32-x64`、`linux-x64`、`linux-arm64`、`darwin-x64`、`darwin-arm64`。
+npm 包本身只有几 KB 的启动器，二进制由平台子包提供，安装时按 `os`/`cpu`
+自动选择，不会下载多余产物。
+
+也可以直接从源码构建：
+
+```bash
+make build-all          # 三平台二进制 → bin/
+pwsh ./build.ps1        # Windows
+```
+
+把 `skill/` 目录复制到 `.agents/skills/codewiki`（或任意 skill 目录）即可使用。
+
+## 发布
+
+维护者流程，由 `.github/workflows/release.yml` 自动完成。
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+打 tag 后 CI 会：
+
+1. 交叉编译 5 个平台的二进制
+2. 生成 `@myg133/codewiki-{platform}` 子包并逐个发布
+3. 同步主包版本与 `optionalDependencies`，发布 `@myg133/codewiki`
+4. 在 GitHub Releases 上传 `.zip` / `.tar.gz`
+
+发布前需要在仓库 Settings → Secrets 配置 `NPM_TOKEN`（npm Automation token，
+scope 需包含 `@myg133`）。
+
+版本已存在时会跳过，重复触发同一个 tag 是安全的。
+
 ## 快速开始
 
 ```bash

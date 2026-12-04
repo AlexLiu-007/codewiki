@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+          cache: true
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Build
+        run: go build -trimpath -o bin/codewiki ./cmd/codewiki
+
+      - name: Smoke test on fixture
+        run: |
+          ./bin/codewiki scan -root testdata/fixture-repo -out /tmp/facts.json
+          test -s /tmp/facts.json
+          ./bin/codewiki --help
+
+      - name: Audit quality gates
+        run: |
+          ./bin/codewiki wiki -root testdata/fixture-repo -facts /tmp/facts.json -out /tmp/wiki -stage plan -pages 6 || true
+          echo "audit 需要 LLM 配置，CI 中跳过"
+
+  format:
+    name: gofmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l ./cmd)
+          if [ -n "$unformatted" ]; then
+            echo "以下文件未格式化："
+            echo "$unformatted"
+            exit 1
+          fi

@@ -14,7 +14,9 @@ func cmdConfig(args []string) int {
 	baseURL := fs.String("base-url", "", "OpenAI 兼容 API 地址")
 	setKey := fs.String("set-key", "", "保存 API key 到 ~/.codewiki/credentials.json")
 	concurrency := fs.Int("concurrency", 0, "并发请求数")
-	maxTokens := fs.Int("max-tokens", 0, "单次响应上限")
+	maxTokens := fs.Int("max-tokens", 0, "使用 max_tokens 设置单次响应上限")
+	maxCompletionTokens := fs.Int("max-completion-tokens", 0, "使用 max_completion_tokens 设置单次响应上限")
+	fs.IntVar(maxCompletionTokens, "max_completion_tokens", 0, "同 -max-completion-tokens")
 	language := fs.String("language", "", "文档语言：zh 或 en")
 	test := fs.Bool("test", false, "发送一次最小请求验证配置")
 	asJSON := fs.Bool("json", false, "以 JSON 输出")
@@ -59,8 +61,11 @@ func cmdConfig(args []string) int {
 		cfg.Concurrency = *concurrency
 		changed = true
 	}
-	if *maxTokens > 0 {
-		cfg.MaxTokens = *maxTokens
+	if *maxTokens > 0 || *maxCompletionTokens > 0 {
+		cfg.tokenLimit = tokenLimit{
+			MaxTokens:           maxInt(0, *maxTokens),
+			MaxCompletionTokens: maxInt(0, *maxCompletionTokens),
+		}
 		changed = true
 	}
 	if *language != "" {
@@ -70,6 +75,11 @@ func cmdConfig(args []string) int {
 		}
 		cfg.Language = *language
 		changed = true
+	}
+	limitName, limit, err := cfg.tokenLimit.parameter()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
 	}
 	if *setKey != "" {
 		if err := saveAPIKey(cfg.Provider, *setKey); err != nil {
@@ -108,10 +118,12 @@ func cmdConfig(args []string) int {
 			"base_url":    cfg.BaseURL,
 			"model":       cfg.Model,
 			"concurrency": cfg.Concurrency,
-			"max_tokens":  cfg.MaxTokens,
 			"language":    cfg.Language,
 			"api_key":     maskKey(key),
 			"config_file": llmConfigPath(),
+		}
+		if limitName != "" {
+			out[limitName] = limit
 		}
 		b, _ := json.MarshalIndent(out, "", "  ")
 		fmt.Println(string(b))
@@ -124,7 +136,11 @@ func cmdConfig(args []string) int {
 		fmt.Printf("  API 地址   %s\n", cfg.BaseURL)
 		fmt.Printf("  模型       %s\n", cfg.Model)
 		fmt.Printf("  并发       %d\n", cfg.Concurrency)
-		fmt.Printf("  响应上限   %d tokens\n", cfg.MaxTokens)
+		if limitName == "" {
+			fmt.Println("  响应上限   使用服务端默认值")
+		} else {
+			fmt.Printf("  响应上限   %d tokens（%s）\n", limit, limitName)
+		}
 		fmt.Printf("  文档语言   %s\n", cfg.Language)
 		fmt.Printf("  API key    %s\n", maskKey(key))
 		fmt.Printf("  配置文件   %s\n", llmConfigPath())

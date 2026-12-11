@@ -37,7 +37,7 @@ type LLMConfig struct {
 	Model       string `json:"model,omitempty"`
 	Concurrency int    `json:"concurrency,omitempty"`
 	tokenLimit
-	Temperature float64 `json:"temperature,omitempty"`
+	Temperature float64 `json:"temperature"`
 	Language    string  `json:"language,omitempty"`
 }
 
@@ -57,7 +57,7 @@ func defaultLLMConfig() LLMConfig {
 		BaseURL:     providerPresets["deepseek"].baseURL,
 		Model:       providerPresets["deepseek"].model,
 		Concurrency: 3,
-		Temperature: 0.3,
+		Temperature: 1,
 		Language:    "zh",
 	}
 }
@@ -76,7 +76,7 @@ func credsPath() string     { return filepath.Join(userConfigDir(), "credentials
 func loadLLMConfig() LLMConfig {
 	cfg := defaultLLMConfig()
 	if b, err := os.ReadFile(llmConfigPath()); err == nil {
-		var onDisk LLMConfig
+		onDisk := LLMConfig{Temperature: cfg.Temperature}
 		if json.Unmarshal(b, &onDisk) == nil {
 			if onDisk.Provider != "" {
 				cfg.Provider = onDisk.Provider
@@ -92,7 +92,7 @@ func loadLLMConfig() LLMConfig {
 			}
 			cfg.MaxTokens = maxInt(0, onDisk.MaxTokens)
 			cfg.MaxCompletionTokens = maxInt(0, onDisk.MaxCompletionTokens)
-			if onDisk.Temperature > 0 {
+			if onDisk.Temperature >= 0 {
 				cfg.Temperature = onDisk.Temperature
 			}
 			if onDisk.Language != "" {

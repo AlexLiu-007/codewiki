@@ -226,6 +226,7 @@ Makefile          make build-all / install / fmt / vet
 
 ```bash
 codewiki config                    # 查看当前配置
+codewiki config -temperature 1     # 设置采样温度，默认值为 1
 codewiki config -set-key sk-xxx    # 写 ~/.codewiki/credentials.json
 codewiki config -test              # 连通性测试
 ```

@@ -12,6 +12,32 @@ import (
 	"testing"
 )
 
+func TestTemperatureConfig(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("HOME", home)
+	if got := loadLLMConfig().Temperature; got != 1 {
+		t.Fatalf("default temperature = %g, want 1", got)
+	}
+	if err := os.MkdirAll(userConfigDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(llmConfigPath(), []byte(`{"language":"en"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadLLMConfig().Temperature; got != 1 {
+		t.Fatalf("temperature with field omitted = %g, want 1", got)
+	}
+	for _, value := range []float64{0.3, 0, 1} {
+		if code := cmdConfig([]string{"-temperature", strconv.FormatFloat(value, 'g', -1, 64)}); code != 0 {
+			t.Fatalf("config returned %d", code)
+		}
+		if got := loadLLMConfig().Temperature; got != value {
+			t.Fatalf("saved temperature = %g, want %g", got, value)
+		}
+	}
+}
+
 func TestConfiguredTokenLimit(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
